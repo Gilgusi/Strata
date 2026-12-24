@@ -63,6 +63,11 @@ cmake --build build --target strata -j
 
 *(Omit `--pcie-frac` so `STRATA_PCIE_BALANCE=1` auto-tunes. Keep `--vram-reserve-mib 960` (or `1024` with heavy GPU apps) on 12 GB Windows WDDM cards so `dflash2` weights stay resident in VRAM alongside the expanded `STRATA_Q8_INPLACE=1` expert cache.)*
 
+## Contributing, Benchmarking & AI Agents
+
+- **Contributors & Pull Requests:** PRs are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for commit guidelines, test checks, and the consistent ABBA benchmarking protocol.
+- **AI Coding Agents:** Read [AGENTS.md](AGENTS.md) before making changes (repo scope, build flags, rejected levers, and release rules).
+
 ## License & Credits
 
 MIT License. Based on [Niko1221/Strata](https://github.com/Niko1221/Strata) and its community contributors.

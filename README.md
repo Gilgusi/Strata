@@ -1,4 +1,4 @@
-# Strata `v1.10` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
+# Strata `v1.11` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
 
 Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.41` / engine `0.1.93`) stripped down and specialized exclusively for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)**, **AMD Zen 3 (`-march=znver3`)**, and **Qwen4 (`q4_lite`)**.
 
@@ -25,7 +25,8 @@ Measured on **RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (
 
 All RX 7000 optimizations are baked into `engine/include/strata/core/gfx11_extra.hpp` and `generate.cpp` (every switch remains overridable via environment variables):
 
-- **RX 7000-Only Engine Customizations (`v1.10`):**
+- **RX 7000-Only Engine Customizations (`v1.11`):**
+  - **In-place packed Q8_0 dense weights (`STRATA_Q8_INPLACE=1`)** — packs all 110 Q8_0 decode matrices in-place for `+0.0 MiB` VRAM instead of `+1,275.0 MiB`, unlocking **+720 extra GPU-resident expert cache slots** (`4,386–4,407` slots / `5.05 GiB` on 12 GB RX 7700 XT at `--vram-reserve-mib 960`), boosting 16K prefill to **2,339.6 tok/s (`+10.5%` vs `v1.10`)**, 16K decode to **107.7 tok/s** (`-17.5%` CPU pool), and Short decode to **137.5–140.8 tok/s** (`-26%` CPU pool)
   - Tuned free PCIe-miss VRAM admission (`STRATA_ADAPT_FETCH=2`, `STRATA_ADAPT_FETCH_MIN=0.5`, `STRATA_ADAPT_FETCH_MARGIN=0.25`) — cuts CPU expert misses by over half at 16K
   - Built-in Windows real-time scheduler guard (`WinRtGuard`: `HIGH_PRIORITY_CLASS` + `timeBeginPeriod(1)` via `winmm.dll`, opt-out via `STRATA_WIN_RT=0`) — eliminates desktop-app preemption jitter (`+13%` faster window with apps open)
   - Pruned `iq_kernels.cu` template instantiations to Qwen4 GGUF/pack formats only (`Q2_K`, `Q3_K`, `Q4_0/1`, `Q4_K`, `Q5_0/1`, `Q5_K`, `Q6_K`, `Q8_0`, `IQ4_XS`, `Q4_S`)
@@ -58,10 +59,10 @@ cmake --build build --target strata -j
 ## Recommended Launch Flags (12 GB RX 7700 XT)
 
 ```text
---host-core last --aux-cpus auto --vram-reserve-mib 640 --kv-resident 16384 --prefill 8192 --draft dflash2 --spec 6 --draft-cap 5 --draft-conf 0.25 --lookup-chain 2
+--host-core last --aux-cpus auto --vram-reserve-mib 960 --kv-resident 16384 --prefill 8192 --draft dflash2 --spec 6 --draft-cap 5 --draft-conf 0.25 --lookup-chain 2
 ```
 
-*(Omit `--pcie-frac` so `STRATA_PCIE_BALANCE=1` auto-tunes. Raise `--vram-reserve-mib` to `960` if running heavy GPU apps alongside Strata.)*
+*(Omit `--pcie-frac` so `STRATA_PCIE_BALANCE=1` auto-tunes. Keep `--vram-reserve-mib 960` (or `1024` with heavy GPU apps) on 12 GB Windows WDDM cards so `dflash2` weights stay resident in VRAM alongside the expanded `STRATA_Q8_INPLACE=1` expert cache.)*
 
 ## License & Credits
 

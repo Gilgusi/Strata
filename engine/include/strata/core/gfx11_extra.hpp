@@ -54,6 +54,7 @@ inline std::vector<std::pair<std::string, std::string>> gfx11_discrete_exact_env
         {"STRATA_TOPK_REG_MIN_BLOCKS", "4096"},
         // Decode (bitwise-exact)
         {"STRATA_Q8_PACKED", "1"},
+        {"STRATA_Q8_INPLACE", "1"},
         {"STRATA_Q6_PACKED", "0"},
         {"STRATA_MMVF_ROWS", "1"},
         // RX 7000 (gfx1100/gfx1101/gfx1102) proven Super V2 defaults (all overridable via env)

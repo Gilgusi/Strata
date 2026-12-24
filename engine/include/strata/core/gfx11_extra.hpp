@@ -77,6 +77,7 @@ inline std::vector<std::pair<std::string, std::string>> gfx11_discrete_exact_env
         {"STRATA_HIP_KQP_DEC", "1"},
         {"STRATA_HIP_KQP_SAMPLER", "1"},
         {"STRATA_PCIE_BALANCE", "1"},
+        {"STRATA_ADAPT_FETCH", "2"},
         {"STRATA_GDN_CHUNKED", "1"},
         {"STRATA_PF_FUSE_COMBINE_WRITE", "1"},
         {"STRATA_PF_FUSE_INJECT", "1"},

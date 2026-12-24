@@ -1,41 +1,45 @@
-# Strata — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
+# Strata `v1.10` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
 
-Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.41` / engine `0.1.93`) stripped down specifically for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)** and **Qwen4 (`q4_lite`)** with **AMD Zen 3 (`-march=znver3`)** host tuning.
+Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.41` / engine `0.1.93`) stripped down and specialized exclusively for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)**, **AMD Zen 3 (`-march=znver3`)**, and **Qwen4 (`q4_lite`)**.
 
-> **Scope:** All non-AMD / non-Qwen4 backends and models (Apple Metal, Intel SYCL, NVIDIA CUDA, Desktop Electron app, Muse-Glimmer, NemoChonk, DeepSeek-V4.1, Hy4-Flash, Ling-3.2, Inkling-2) have been removed to keep the codebase lean, fast to build, and tuned solely for AMD RDNA3 + Qwen4.
+> **Scope:** All non-AMD / non-Qwen4 backends, models, and unused quant templates have been removed (~1.89M lines pruned, `strata.exe` cut from **617.7 MB -> 70.2 MB**). Built for Windows x64 + AMD RX 7000 (`gfx11`) + AVX2/BMI2/FMA CPUs.
 
-## Key Optimizations (Baked In by Default on `gfx11`)
+## Regular-Use Desktop Benchmark (OG Strata `v0.2.41` vs `v1.10` RX 7000 Edition)
 
-All benchmark-proven RX 7000 settings are baked into `engine/include/strata/core/gfx11_extra.hpp` (and remain overridable via environment variables):
+Measured on **RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (Windows 11)** under **regular desktop use (with normal apps open)**, Qwen4-35B-A3B `GSQ-RCO-Q3_K` + `DFlash2`, deterministic `--temperature 0`, same-day ABBA (`OG_1 -> v1.10_1 -> v1.10_2 -> OG_2`, zero manual env vars):
 
-- **Upstream `v0.2.41` base (`b931c3063`):** `#11036` unified single-pass disk startup, `#11104` mid-PCIe CPU-miss threshold fix, `#11116` slow-SSD spill watchdog heartbeat, `#11129` Windows HIP `/DELAYLOAD`, redesigned Web UI + Hebrew RTL KaTeX fix, `POST /v1/completions`, config `max_tokens` cap.
-- **Stacked RDNA3 / HIP PRs & Fixes:**
-  - `#11185`: `Q2_K`/`Q3_K` FP16 WMMA fused prefill for `gfx11`
-  - `#11268`: Immediate `cudaStreamQuery(stream)` in Windows HIP `LaunchWorker` / `HostGraphLaunch` (`#9144` WDDM verify graph submit stall fix)
-  - `#11313`: Windows HIP `conversation_copy.hpp` copy-pool mutex deadlock fix
-  - `#11228`: Persistent conversation spill equal-length snapshot retention
-  - `#11196`: Guard `ldx` with `!m.f16_io` in `prefill.cpp` (prevents FP16/BF16 clash between `STRATA_HIP_PROMPT_F16=1` and `STRATA_PF_HCDOWN=1`)
-  - `#10911` & `#10884`: Full GPU expert residency restore after elastic KV trim + DFlash2 prefix-reuse image key matching
-  - `#11314` & `#11229`: Per-turn `_restore_reasoning` prefix-cache fix + Web chat reload persistence
-  - `#10777`, `#10778`, `#10779`, `#10787`, `#10818`, `#10819`, `#11153`, `#11157`, `#11158`, `#11159`, `#10584`, `#11204`
-- **Custom RX 7000 + Zen 3 Engine Optimizations:**
-  - `STRATA_CPU_OPT_ZNVER3=ON` by default across `strata_kernels_cpu`, `strata_quant`, and `strata_engine` (`-march=znver3 -mtune=znver3 -mbmi2 -mfma -mf16c`)
-  - 0-ULP AVX2 Zen 3 multi-token & `nt=1` `Q2_K`/`Q3_K`/`Q5_K` CPU expert kernels (`STRATA_KQ256=1`, `STRATA_KQ256_ZEN3=1`, `STRATA_KQ256_NT1=1`, `STRATA_Q2_BITPLANE=1`)
-  - Surgical RDNA3 KQP decode/sampler unlock (`STRATA_HIP_KQP_DEC=1`, `STRATA_HIP_KQP_SAMPLER=1`) + async DFlash2 context overlap (`STRATA_DF2_OVERLAP_CTX=1`)
-  - Dynamic PCIe/CPU miss balancing (`STRATA_PCIE_BALANCE=1`), free PCIe-miss VRAM admission (`STRATA_ADAPT_FETCH=2`, cuts CPU misses `-15%` to `-18%`), and `STRATA_Q6_PACKED=0` (`#11202`)
-  - Engine audit fixes: `run_layer_major` multi-group ring-slot wrap clobber fix + Windows WDDM 1.2 s TDR escape guards on all 4 GPU spin-wait kernels
+| Metric | OG Strata `v0.2.41` (`0.1.93`) | **`v1.10` RX 7000 Edition** | Gain |
+|---|---|---|---|
+| **Binary Size (`strata.exe`)** | 617.7 MB | **70.2 MB** (~20 MB zipped) | **8.8x smaller** |
+| **GPU Expert Cache** | 3,105 slots (3.57 GiB) | **3,896 slots (4.47 GiB)** | **+791 slots (+25.5%)** |
+| **16K Prefill (`16,073` tok)** | 1,286.1 tok/s (12.50 s) | **2,207.9 tok/s (7.28 s)** | **+71.7% faster** |
+| **16K TTFT** | 13.04 s | **8.10 s** | **-4.94 s (-37.9%)** |
+| **16K Decode Window (`256` tok)** | 29.39 ms/win (90.8 tok/s) | **23.05 ms/win (103.2 tok/s, peak 108.4)** | **+27.5% faster/win** |
+| **16K CPU Expert Misses** | 4.87/layer (8.71 ms/rd) | **2.37/layer (3.86 ms/rd)** | **-51.3% misses / -55.7% CPU** |
+| **Short Prefill (`338` tok)** | 287.6 tok/s | **439.0 tok/s** | **+52.7% faster** |
+| **Short Decode Window (`384` tok)** | 28.03 ms/win (106.1 tok/s) | **22.03 ms/win (119.9 tok/s, peak 122.0)** | **+27.2% faster/win** |
+| **Short CPU Expert Misses** | 5.07/layer (8.61 ms/rd) | **2.92/layer (4.67 ms/rd)** | **-42.4% misses / -45.8% CPU** |
+| **DFlash2 Draft Stage** | 2.60 ms/rd (410 MiB) | **2.34 ms/rd (356 MiB)** | **-10.0% time / -54 MiB** |
 
-## Measured Performance (RX 7700 XT 12 GB `gfx1101` + Ryzen 7 5700X3D, Qwen4-35B-A3B GSQ-RCO-Q3_K)
+## What Is Baked In by Default on `gfx11`
 
-Deterministic `--temperature 0` bracketed A/B runs (`--vram-reserve-mib 640 --kv-resident 16384 --prefill 8192 --draft-conf 0.25`, zero manual env vars):
+All RX 7000 optimizations are baked into `engine/include/strata/core/gfx11_extra.hpp` and `generate.cpp` (every switch remains overridable via environment variables):
 
-| Metric | `v0.2.40` + `#11185` | `v0.2.41` Super V2 Base | **RX 7000 Edition (Final)** | Gain vs `v0.2.40` |
-|---|---|---|---|---|
-| **GPU Expert Cache** | 3,672 slots | 3,672 slots (4.21 GiB) | **4,022 slots (4.62 GiB)** | **+350 slots** |
-| **16K Prefill (`16,073` tok)** | 1,541 tok/s | 2,081 tok/s | **2,322 tok/s** | **+50.7%** |
-| **16K Decode Window** | 27.63 ms/win | 26.58 ms/win | **22.69 ms/win** (`107.5 tok/s`, `2.53` CPU exp/layer) | **+21.8% faster/win** |
-| **Short Decode (`338 -> 256` tok)** | 93.9 tok/s | 121.7 tok/s | **132.4 tok/s** (`22.75 ms/win`) | **+41.0%** |
-| **CPU Expert Pool** | 27.5 GB/s | 34.4 GB/s | **36.0 GB/s** (`4.47 ms/round` @ 16K) | **+30.9%** |
+- **RX 7000-Only Engine Customizations (`v1.10`):**
+  - Tuned free PCIe-miss VRAM admission (`STRATA_ADAPT_FETCH=2`, `STRATA_ADAPT_FETCH_MIN=0.5`, `STRATA_ADAPT_FETCH_MARGIN=0.25`) — cuts CPU expert misses by over half at 16K
+  - Built-in Windows real-time scheduler guard (`WinRtGuard`: `HIGH_PRIORITY_CLASS` + `timeBeginPeriod(1)` via `winmm.dll`, opt-out via `STRATA_WIN_RT=0`) — eliminates desktop-app preemption jitter (`+13%` faster window with apps open)
+  - Pruned `iq_kernels.cu` template instantiations to Qwen4 GGUF/pack formats only (`Q2_K`, `Q3_K`, `Q4_0/1`, `Q4_K`, `Q5_0/1`, `Q5_K`, `Q6_K`, `Q8_0`, `IQ4_XS`, `Q4_S`)
+  - Host-wide `STRATA_CPU_OPT_ZNVER3=ON` across `strata_kernels_cpu`, `strata_quant`, and `strata_engine` (`-march=znver3 -mtune=znver3 -mbmi2 -mfma -mf16c`)
+  - 0-ULP AVX2 Zen 3 multi-token & `nt=1` `Q2_K`/`Q3_K`/`Q5_K` CPU expert kernels, surgical RDNA3 KQP decode/sampler unlock, async DFlash2 context overlap, dynamic `STRATA_PCIE_BALANCE=1`, `STRATA_Q6_PACKED=0` (`#11202`)
+  - Engine audit fixes: `run_layer_major` ring-slot wrap clobber fix + Windows WDDM 1.2 s TDR escape guards on all 4 GPU spin-wait kernels
+- **Upstream `v0.2.41` + Stacked RDNA3 / HIP Fixes:**
+  - `#11185` (`Q2_K`/`Q3_K` FP16 WMMA fused prefill), `#11268` (Windows HIP verify-graph submit), `#11313` (copy-pool deadlock), `#11196` (`!m.f16_io` `ldx` guard), `#10911` (mixed-slot residency restore), `#10884` (DFlash2 prefix image key), `#11228` (conversation spill), `#11314` (per-turn reasoning restore), `#11229` (Web chat reload), plus `#10777–10779`, `#10787`, `#10818–10819`, `#11153`, `#11157–11159`, `#10584`, `#11204`.
+
+## Downloads
+
+Grab prebuilt Windows x64 (`gfx1101` RX 7700 XT / RX 7800 XT) zips from [Releases](https://github.com/Gilgusi/Strata/releases):
+- **`exe-only` zip (~20 MB):** Fast drop-in if you already have Strata / ROCm 10.2 DLLs.
+- **`win64` zip (~645 MB):** Full standalone bundle including ROCm 10.2 runtime DLLs.
 
 ## Building on Windows (ROCm 10.2 + Clang + Ninja)
 
@@ -49,7 +53,7 @@ cmake -S engine -B build -G Ninja `
 cmake --build build --target strata -j
 ```
 
-*(Change `-DCMAKE_HIP_ARCHITECTURES` to `gfx1100` for RX 7900 XT/XTX or `gfx1102` for RX 7600/XT; set `-DSTRATA_CPU_OPT_ZNVER3=OFF` on non-Zen-3 CPUs.)*
+*(Use `gfx1100` for RX 7900 XT/XTX or `gfx1102` for RX 7600/XT; set `-DSTRATA_CPU_OPT_ZNVER3=OFF` on non-Zen-3 CPUs.)*
 
 ## Recommended Launch Flags (12 GB RX 7700 XT)
 
@@ -57,7 +61,7 @@ cmake --build build --target strata -j
 --host-core last --aux-cpus auto --vram-reserve-mib 640 --kv-resident 16384 --prefill 8192 --draft dflash2 --spec 6 --draft-cap 5 --draft-conf 0.25 --lookup-chain 2
 ```
 
-*(Omit `--pcie-frac` so `STRATA_PCIE_BALANCE=1` dynamically balances GPU vs CPU expert misses.)*
+*(Omit `--pcie-frac` so `STRATA_PCIE_BALANCE=1` auto-tunes. Raise `--vram-reserve-mib` to `960` if running heavy GPU apps alongside Strata.)*
 
 ## License & Credits
 

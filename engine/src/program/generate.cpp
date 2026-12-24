@@ -39111,9 +39111,31 @@ std::vector<uint64_t> reserve_low_address_space(uint64_t limit) {
     }
     return held;
 }
+struct WinRtGuard {
+    using TimePeriodFn = unsigned int(__stdcall*)(unsigned int);
+    HMODULE winmm = nullptr;
+    TimePeriodFn end_fn = nullptr;
+    bool active = false;
+    WinRtGuard() {
+        const char* rt = ::strata::program::RuntimeConfig::value("STRATA_WIN_RT");
+        if (rt != nullptr && rt[0] == '0') return;
+        SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
+        winmm = LoadLibraryA("winmm.dll");
+        if (winmm) {
+            auto begin_fn = reinterpret_cast<TimePeriodFn>(GetProcAddress(winmm, "timeBeginPeriod"));
+            end_fn = reinterpret_cast<TimePeriodFn>(GetProcAddress(winmm, "timeEndPeriod"));
+            if (begin_fn && end_fn && begin_fn(1) == 0) active = true;
+        }
+    }
+    ~WinRtGuard() {
+        if (active && end_fn) end_fn(1);
+        if (winmm) FreeLibrary(winmm);
+    }
+};
 }  // namespace
 
 int main(int argc, char** argv) {
+    WinRtGuard win_rt_guard;
     const char* iso = ::strata::program::RuntimeConfig::value("STRATA_STACK_ISOLATE");
     if (iso == nullptr || iso[0] != '0') {
         ULONG_PTR lo = 0, hi = 0;

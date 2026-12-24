@@ -15,6 +15,15 @@
 
 namespace strata::kernels::cpu::kqd {
 
+/// x = one weight row of nb Q2_K blocks; act[t] (t < nt, 1 <= nt <= 8) = a row of nb Q8_K blocks; res[t] = dot of the row with token t.
+void q2k_dot(const block_q2_K* x, int nb, const void* const* act, int nt, float* res);
+
+/// x = one weight row of nb Q3_K blocks; act[t] (t < nt, 1 <= nt <= 8) = a row of nb Q8_K blocks; res[t] = dot of the row with token t.
+void q3k_dot(const block_q3_K* x, int nb, const void* const* act, int nt, float* res);
+
+/// x = one weight row of nb Q5_K blocks; act[t] (t < nt, 1 <= nt <= 8) = a row of nb Q8_K blocks; res[t] = dot of the row with token t.
+void q5k_dot(const block_q5_K* x, int nb, const void* const* act, int nt, float* res);
+
 /// x = one weight row of nb Q4_K blocks; act[t] (t < nt, 1 <= nt <= 8) = a row of nb Q8_K blocks; res[t] = dot of the row with token t.
 void q4k_dot(const block_q4_K* x, int nb, const void* const* act, int nt, float* res);
 
@@ -36,6 +45,18 @@ void q4k_rows_zen3(const uint8_t* w, size_t row_bytes, int n, const void* const*
 void q6k_gu_rows_zen3(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
                       float* const* ff, int r0, int r1);
 void q6k_rows_zen3(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt, float* const* out,
+                   int r0, int r1);
+void q2k_gu_rows_zen3(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
+                      float* const* ff, int r0, int r1);
+void q2k_rows_zen3(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt, float* const* out,
+                   int r0, int r1);
+void q3k_gu_rows_zen3(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
+                      float* const* ff, int r0, int r1);
+void q3k_rows_zen3(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt, float* const* out,
+                   int r0, int r1);
+void q5k_gu_rows_zen3(const uint8_t* blob, size_t gu_row, size_t up_off, int n, const void* const* act, int nt,
+                      float* const* ff, int r0, int r1);
+void q5k_rows_zen3(const uint8_t* w, size_t row_bytes, int n, const void* const* act, int nt, float* const* out,
                    int r0, int r1);
 
 }  // namespace strata::kernels::cpu::kqd

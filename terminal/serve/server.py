@@ -5523,6 +5523,7 @@ class Service:
         # the thinking of the latest replies, by their answer's text, each beside the end of the prompt it answered
         # (_restore_reasoning)
         self.recent_reasoning: collections.OrderedDict[str, list[tuple[str, str]]] = collections.OrderedDict()
+        self.turn_reasoning: collections.OrderedDict[bytes, str] = collections.OrderedDict()    # the same by _turn_digests
         self.fit_max_tokens = fit_max_tokens          # default: clamp the output cap to the room left; False (--no-fit-max-tokens) = 400
         self.aliases: list[str] = []                  # #297: other names of the model (the config's `aliases`)
         self.strict_model: bool = os.environ.get("STRATA_STRICT_MODEL", "").strip().lower() in ("1", "true", "yes", "on")
@@ -7066,6 +7067,10 @@ class Service:
         A control token's text (<|im_start|>, <|im_end|>, <|endoftext|>, ...) inside a message is text as well: only
         the control tokens the template writes are control tokens.  `store=False` (a token count) reuses the kept
         prompts without adding or replacing one."""
+        return self._encode_prompt(messages, tools, kwargs, store)[0]
+
+    def _encode_prompt(self, messages, tools, kwargs, store=True) -> tuple[list[int], bool]:
+        """Return prompt IDs and whether the template already closed reasoning."""
         marked, marked_tools, changed = mark_think_literals(messages, tools, self.literals)
         if getattr(self, "nemochonk", False):                # a tool's or a schema's KEY spelled like a control token is text as well (mark_think_literals marks values only)
             marked_tools, keys_changed = mark_json_literals(marked_tools, self.literals)
@@ -7076,13 +7081,16 @@ class Service:
                     kwargs, changed = {**kwargs, "json_schema": schema}, True
         prompt = (self.render_continuation(marked, marked_tools, kwargs) if continuation_of(messages)
                   else self.render_prompt(marked, marked_tools, kwargs))
+        # Check before restoring literal tags from user text and before tokenization.
+        closed = prompt.rstrip().endswith(THINK_END)
         plain = ()
         if changed:
             prompt, plain = unmark_think_literals(prompt, self.literals)
         if self.prompts is not None:            # #567: only what follows the last special shared with a recent prompt
-            return self.prompts.encode(prompt, plain, store)
-        return self.tok.encode(prompt, parse_special=True, plain=plain) if plain else \
+            return self.prompts.encode(prompt, plain, store), closed
+        ids = self.tok.encode(prompt, parse_special=True, plain=plain) if plain else \
             self.tok.encode(prompt, parse_special=True)
+        return ids, closed
 
     @staticmethod
     def _fetch_images(images, fetched, cancel):
@@ -7255,9 +7263,19 @@ class Service:
         if getattr(self, "ling32", False):   # the thinking switch is always explicit (the template's own default is ON): the request's, else the config's `thinking`
             kwargs = {**kwargs, "enable_thinking": ling32_dialect.wants_thinking(kwargs)}
         fetched = self._note_unreadable_tool_images(messages, cancel, retained)
-        self._restore_reasoning(messages, log=kwargs.get("enable_thinking") is not False)
-        ids = encoded_ids = self.encode_prompt(messages, tools, kwargs)
-        if force and (not thinking_enabled(kwargs) or self.inkling):   # Inkling: the call opens the reply (no thinking pass to wait for)
+        thread = self._restore_reasoning(messages, log=kwargs.get("enable_thinking") is not False)
+        if cancel is not None:
+            cancel._strata_thread = thread      # for _remember_reasoning, when this request's reply is finished
+        ids, closed = self._encode_prompt(messages, tools, kwargs)
+        encoded_ids = ids
+        thinking = thinking_enabled(kwargs)
+        if thinking and not continuation_of(messages):
+            thinking = not closed
+            if self.parser_cls is JsonOutputParser:
+                source = getattr(self.template, "source", None)
+                if isinstance(source, str) and "<think>" not in source and "[THINK]" not in source:
+                    thinking = False
+        if force and (not thinking or self.inkling):   # Inkling: the call opens the reply (no thinking pass to wait for)
             ids = ids + self.tok.encode(force, parse_special=True)
         self.embeddings.path = None
         self.embeddings.keys = None
@@ -7466,7 +7484,7 @@ class Service:
                 req["strata_effort"] = word      # (the default budget of this level: reasoning_budget)
             return ids, level > 0.0 and not force and continuation_of(messages) != "answer", max_new
         # continue_final_message: going on with the answer, the thinking is over (the parser starts in the answer)
-        return ids, thinking_enabled(kwargs) and continuation_of(messages) != "answer", max_new
+        return ids, thinking and continuation_of(messages) != "answer", max_new
 
     PREFIX_END = "\u0001strata-prefix-end\u0001"          # marks where a message's shared part ends in the rendered prompt
 
@@ -7643,12 +7661,46 @@ class Service:
             norm.append([name, args])
         return text + ("\n\0" + json.dumps(norm, sort_keys=True, ensure_ascii=False) if norm else "")
 
-    def _remember_reasoning(self, ids, thinking, content, calls, reasoning):
-        """A finished reply's thinking, kept by its answer for _restore_reasoning, with the decoded end of its prompt."""
+    @classmethod
+    def _turn_digests(cls, messages) -> list[bytes]:
+        """For each message, a digest of the conversation up to and with it, without system messages (a date in them may
+        change) and without thinking: the same whether a client sends the thinking back or not."""
+        h, out = hashlib.blake2b(digest_size=16), []
+        for m in messages:
+            role, content = m.get("role"), m.get("content")
+            if role == "assistant":
+                content = cls._answer_key(content, m.get("tool_calls"))
+            elif isinstance(content, list):
+                text = [p.get("text") or "" if isinstance(p, dict) and p.get("type") == "text" else json.dumps(p, sort_keys=True, default=str)
+                        for p in content]
+                content = "\0".join(text)
+            if role not in ("system", "developer"):
+                data = f"{role}\0{content or ''}".encode("utf-8", "surrogatepass")
+                h.update(len(data).to_bytes(8, "little") + data)
+            out.append(h.digest())
+        return out
+
+    @staticmethod
+    def _turn_key(before: bytes, answer: str) -> bytes:
+        return hashlib.blake2b(before + answer.encode("utf-8", "surrogatepass"), digest_size=16).digest()
+
+    TURN_REASONING_MAX = 16384      # turns whose thinking is kept by digest (about 2 KB each)
+
+    def _remember_reasoning(self, ids, thinking, content, calls, reasoning, thread=None):
+        """A finished reply's thinking, kept for _restore_reasoning: by the conversation it answered (`thread`, the digest of
+        its request's messages) and by its answer, with the decoded end of its prompt."""
         key = self._answer_key(content, calls)
         if key and not reasoning and thinking:
             print(f"[strata] reasoning not remembered: the reply ({len(key)} chars) had no thinking", flush=True)
-        if not key or not reasoning:
+        if not key:
+            return
+        if isinstance(thread, bytes):      # (also that it had none: then no other reply's is put there)
+            turn = self._turn_key(thread, key)
+            self.turn_reasoning[turn] = reasoning
+            self.turn_reasoning.move_to_end(turn)
+            while len(self.turn_reasoning) > self.TURN_REASONING_MAX:
+                self.turn_reasoning.popitem(last=False)
+        if not reasoning:
             return
         written = self.recent_reasoning.setdefault(key, [])
         written.append((self.tok.decode(ids[-160:]), reasoning))
@@ -7663,18 +7715,28 @@ class Service:
         """An assistant turn sent back without its thinking (OpenAI chat clients drop reasoning_content) gets the
         thinking this server wrote for that answer.  The template keeps a turn's thinking (preserve_thinking), so
         without it the prompt left the conversation cache at that turn and the whole answer was read again (~800
-        tokens, 3-4 s on a streamed arena); with it the prompt is what the model wrote."""
+        tokens, 3-4 s on a streamed arena); with it the prompt is what the model wrote.
+        The reply is found by the whole conversation before it.  Only when there is none (the client changed an earlier
+        message), by its answer and the message it follows.  -> the digest of these messages."""
+        digests = self._turn_digests(messages)
+        thread = digests[-1] if digests else None
         if not self.recent_reasoning:
-            return
+            return thread
         for i, m in enumerate(messages):
             if m.get("role") != "assistant" or (m.get("reasoning_content") or "").strip():
                 continue
             key = self._answer_key(m.get("content"), m.get("tool_calls"))
-            r = self._reasoning_for(self.recent_reasoning.get(key), messages[i - 1] if i else None)
+            turn = self._turn_key(digests[i - 1], key) if i and key else None
+            r = self.turn_reasoning.get(turn)
+            if r is not None:
+                self.turn_reasoning.move_to_end(turn)
+            else:
+                r = self._reasoning_for(self.recent_reasoning.get(key), messages[i - 1] if i else None)
             if r:
                 m["reasoning_content"] = r
-                self.recent_reasoning.move_to_end(key)   # a conversation in use keeps its turns' thinking
-            elif log and key and m is messages[-2 if len(messages) > 1 else -1]:
+                if key in self.recent_reasoning:
+                    self.recent_reasoning.move_to_end(key)   # a conversation in use keeps its turns' thinking
+            elif r is None and log and key and m is messages[-2 if len(messages) > 1 else -1]:
                 # only the turn before the new message is reported; a request with thinking off is quiet (its replies
                 # have no thinking to restore)
                 best = max(self.recent_reasoning, key=lambda k: len(os.path.commonprefix([k, key])))
@@ -7682,6 +7744,7 @@ class Service:
                 print(f"[strata] reasoning not restored: the previous answer ({len(key)} chars) matches none of the "
                       f"last {len(self.recent_reasoning)}; nearest ({len(best)} chars) differs at char {n}: "
                       f"sent {key[n:n + 40]!r}, written {best[n:n + 40]!r}", flush=True)
+        return thread
 
     @staticmethod
     def _reasoning_for(written, before):
@@ -7757,7 +7820,8 @@ class Service:
                 elif item[0] == "event" and item[1].kind == "tool_call" and item[1].call is not None:
                     calls.append(item[1].call)
                 elif item[0] == "done" and not raw:
-                    self._remember_reasoning(ids, thinking, "".join(content), calls, "".join(reasoning).strip())
+                    self._remember_reasoning(ids, thinking, "".join(content), calls, "".join(reasoning).strip(),
+                                             getattr(cancel, "_strata_thread", None))
                 yield item
         finally:
             if counted:
@@ -9152,10 +9216,34 @@ def body_limit() -> int:
     return mib << 20 if mib > 0 else CHUNKED_BODY_MAX
 
 
+class _ChunkedWriter:
+    """Wrap a socket `wfile` to emit RFC 9112 chunked transfer encoding for SSE responses (#8121)."""
+
+    def __init__(self, raw):
+        self._raw = raw
+        self._finished = False
+
+    def write(self, data: bytes) -> int:
+        if not data or self._finished:
+            return 0
+        self._raw.write(f"{len(data):x}\r\n".encode("ascii") + data + b"\r\n")
+        return len(data)
+
+    def flush(self) -> None:
+        self._raw.flush()
+
+    def finish(self) -> None:
+        if self._finished:
+            return
+        self._finished = True
+        self._raw.write(b"0\r\n\r\n")
+        self._raw.flush()
+
+
 def make_handler(svc: Service):
     class Handler(BaseHTTPRequestHandler):
         timeout = PEER_STALL_S
-        protocol_version = "HTTP/1.0"                       # SSE ends by closing the connection
+        protocol_version = "HTTP/1.0"                       # non-SSE stays HTTP/1.0; _sse() upgrades per-response to HTTP/1.1 chunked (#8121)
 
         record = None                                       # #332: this request's monitor record, if kept
         watch_done = None                                   # #430 #431: stops this request's disconnect watcher
@@ -9168,7 +9256,20 @@ def make_handler(svc: Service):
 
         def handle_one_request(self):
             self.answer_started = False
-            super().handle_one_request()
+            self._sse_writer = None
+            self._raw_wfile = None
+            try:
+                super().handle_one_request()
+            finally:
+                if self._sse_writer is not None:
+                    try:
+                        self._sse_writer.finish()
+                    except OSError:
+                        pass
+                    self.wfile = self._raw_wfile
+                    self._sse_writer = None
+                    self._raw_wfile = None
+                    self.protocol_version = "HTTP/1.0"
             self._drain_body()
 
         def send_response(self, code, message=None):
@@ -10280,12 +10381,19 @@ def make_handler(svc: Service):
 
         def _sse(self):
             self._note(http_status=200)
+            self.protocol_version = "HTTP/1.1"
+            self.close_connection = True
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("X-Accel-Buffering", "no")   # nginx and similar proxies pass each event at once
+            self.send_header("Transfer-Encoding", "chunked")
+            self.send_header("Connection", "close")
             self._cors()
             self.end_headers()
+            self._raw_wfile = self.wfile
+            self._sse_writer = _ChunkedWriter(self._raw_wfile)
+            self.wfile = self._sse_writer
             # (#4271) a stuck write ends as OSError: disconnected.  The connection's own PEER_STALL_S deadline stays the
             # bound when it is the shorter one: one stall rule for every socket operation.
             limits = [x for x in (STREAM_WRITE_TIMEOUT_S, self.timeout) if x]     # self.timeout: PEER_STALL_S when the class was made

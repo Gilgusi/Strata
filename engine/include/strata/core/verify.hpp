@@ -280,6 +280,9 @@ public:
     /// Is the zero-doorbell graph the one a batch window would run now (every expert of the stage in VRAM by the host
     /// table)?  Looks at the table, as each window does.  (STRATA_ADMIT_MERGE_FIRST's gate.)
     bool ar_live() { refresh_ar(); return ar_on(); }
+    // Serialized decode only. Keep the table address baked into the graph stable.
+    bool tail_capable() const { return all_resident_ && slot_off_d_ && hits_.slot_off; }
+    bool tail_offsets(int64_t first, int64_t count, const uint64_t* offsets);
     /// STRATA_SPLIT_OVERLAP=1 (opt-in; stages on DIFFERENT devices only): the hand-off carries a ready flag (one
     /// mapped word per hand-off buffer: host and device addresses).  The writing stage raises it from the GPU when
     /// its hand-off is out (handoff_publish); the reading stage's window graph waits on it (wait_flag_ge) - so the
@@ -547,7 +550,7 @@ public:
     const float* tap_dev() const { return tap_dev_; }
     bool tapping() const { return tap_on_; }
     bool tap_block_input() const { return tap_block_; }
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && (defined(STRATA_USE_HIP) || (defined(CUDART_VERSION) && CUDART_VERSION >= 11010))
     /// Opt-in (STRATA_DF2_OVERLAP_CTX=1): record an external CUDA event inside single-stage solo verify graphs
     /// right after the final transformer layer and before lm_head, and fire `cb(T, pos0)` after cudaGraphLaunch().
     bool enable_taps_ready_event(std::string& err);
@@ -1018,7 +1021,7 @@ private:
     int tap_fwd_dev_ = -1;
     int tap_fwd_rows_ = 0;                        ///< rows already forwarded eagerly for the current window
     void forward_stage_taps(int rows, bool wait_cs);
-#if !defined(STRATA_USE_HIP) && !defined(__HIPCC__) && !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && defined(CUDART_VERSION) && CUDART_VERSION >= 11010
+#if !defined(STRATA_HIP_GFX906) && !defined(STRATA_GPU_METAL) && !defined(STRATA_USE_SYCL) && (defined(STRATA_USE_HIP) || (defined(CUDART_VERSION) && CUDART_VERSION >= 11010))
     cudaEvent_t taps_ready_ev_ = nullptr;         ///< STRATA_DF2_OVERLAP_CTX=1: external event recorded after taps, before lm_head
     std::function<void(int T, int64_t pos0)> taps_launch_cb_;
 #endif

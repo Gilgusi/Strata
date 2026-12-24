@@ -250,6 +250,10 @@ inline int kqp_amd_pf_mode() {
 
 // Bit-exact HIP decode optimizations (Q2_K cached activation half-sums, LNT=8 LDS8 GU, HALO_SUB512 down).
 inline bool kqp_amd_dec() {
+#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+    static const bool hip_solo = kqp_amd_env_flag("STRATA_HIP_KQP_DEC", false);
+    if (hip_solo) return true;
+#endif
     if (!kqp_amd_active()) return false;
     static const bool on = kqp_amd_env_flag("STRATA_KQP_AMD_DEC", true);
     return on;
@@ -257,6 +261,10 @@ inline bool kqp_amd_dec() {
 
 // Bit-exact persistent 1 MiB pinned staging + HIP batched sample_tokens_slots.
 inline bool kqp_amd_sampler() {
+#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+    static const bool hip_solo = kqp_amd_env_flag("STRATA_HIP_KQP_SAMPLER", false);
+    if (hip_solo) return true;
+#endif
     if (!kqp_amd_active()) return false;
     static const bool on = kqp_amd_env_flag("STRATA_KQP_AMD_SAMPLER", true);
     return on;
@@ -288,6 +296,10 @@ inline int kqp_amd_win_cap() {
 // 0-ULP bit-exact RDNA4/RDNA3.5 INT8 WMMA dense/shared/HC kernels (Q8_0, Q4_K, Q5_K, IQ4_XS; T=4..128).
 // Enabled in both exact and fast modes under STRATA_KQP_R9700 / STRATA_KQP_STRIX.
 inline bool kqp_amd_wmma_dense() {
+#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+    static const bool hip_solo = kqp_amd_env_flag("STRATA_HIP_KQP_WMMA_DENSE", false);
+    if (hip_solo) return true;
+#endif
     if (!kqp_amd_active()) return false;
     static const bool on = kqp_amd_env_flag("STRATA_KQP_AMD_WMMA_DENSE", true);
     return on;
@@ -296,6 +308,10 @@ inline bool kqp_amd_wmma_dense() {
 // 0-ULP bit-exact RDNA4/RDNA3.5 INT8 WMMA grouped MoE kernels (IQ4_XS, Q4_K, Q3_K, Q2_K, Q2_0; hot buckets).
 // Opt-in via STRATA_KQP_AMD_WMMA_MOE=1 (LNT=8 + R97_SUB8 beats first-gen WMMA on R9700).
 inline bool kqp_amd_wmma_moe() {
+#if defined(__HIPCC__) || defined(STRATA_USE_HIP)
+    static const bool hip_solo = kqp_amd_env_flag("STRATA_HIP_KQP_WMMA_MOE", false);
+    if (hip_solo) return true;
+#endif
     if (!kqp_amd_active()) return false;
     static const bool on = kqp_amd_env_flag("STRATA_KQP_AMD_WMMA_MOE", false);
     return on;

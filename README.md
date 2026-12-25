@@ -6,20 +6,20 @@ Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Nik
 
 ## Regular-Use Desktop Benchmark — Tested on RX 7700 XT 12 GB (`gfx1101`)
 
-Tested on **AMD Radeon RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (Windows 11)** under **regular desktop use (normal apps open)**, Qwen4-35B-A3B `GSQ-RCO-Q3_K` + `DFlash2`, deterministic `--temperature 0`, `--vram-reserve-mib 960`, zero manual env vars, same-day bracketed ABBA (`OG_1 -> v1.13_1 -> v1.13_2 -> OG_2`). Every new version is re-benchmarked on this card and replaces the previous column below.
+Tested on **AMD Radeon RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (Windows 11)** under **regular desktop use (normal apps open)**, Qwen4-35B-A3B `GSQ-RCO-Q3_K` + `DFlash2`, deterministic `--temperature 0`, `--vram-reserve-mib 960`, zero manual env vars, same-session bracketed ABBA (`OG_1 -> v1.13_1 -> v1.13_2 -> OG_2`). Every new version is re-benchmarked in the same session against clean OG Strata so both columns share identical free VRAM.
 
-| Metric | Clean OG Strata `v0.2.42` (`0.1.94`) | `v1.12` (`RX 7700 XT`) | **`v1.13` (`RX 7700 XT`)** | Gain vs Clean OG `v0.2.42` |
-|---|---|---|---|---|
-| **Binary Size (`strata.exe`)** | 620.0 MB | 70.3 MB | **70.3 MB** (`21.7 MB` zipped) | **8.8x smaller** |
-| **GPU Expert Cache** | 2,954 slots (3.39 GiB) | 4,908 slots (5.63 GiB) | **4,465 slots (5.13 GiB)** | **+1,511 slots (+51.2%)** |
-| **16K Prefill (`16,073` tok)** | 1,461.4 tok/s (11.00 s) | 2,359.7 tok/s (6.81 s) | **2,228.3 tok/s (7.22 s)** | **+52.5% faster** |
-| **16K TTFT** | 11.56 s | 7.63 s | **8.23 s** | **-3.33 s (-28.8%)** |
-| **16K Decode (`256` tok)** | 25.29 ms/win (95.8 tok/s) | 21.74 ms/win (109.5 tok/s) | **23.49 ms/win (108.1 tok/s, peak 113.5)** | **+12.8% tok/s** |
-| **16K CPU Expert Misses** | 4.40/layer (7.41 ms/rd) | 1.76/layer (2.96 ms/rd) | **2.52/layer (4.23 ms/rd)** | **-42.7% misses / -42.9% CPU** |
-| **Short Prefill (`870` tok)** | 570.6 tok/s (1.53 s) | 779.1 tok/s | **787.6 tok/s (1.11 s)** | **+38.0% faster** |
-| **Short Decode (`384` tok)** | 25.70 ms/win (115.0 tok/s) | 22.06 ms/win (144.6 tok/s) | **23.48 ms/win (150.2 tok/s, peak 156.9)** | **+30.6% tok/s** |
-| **Short CPU Expert Misses** | 5.14/layer (8.57 ms/rd) | 2.25/layer (3.95 ms/rd) | **3.19/layer (5.53 ms/rd)** | **-37.9% misses / -35.5% CPU** |
-| **DFlash2 Draft Stage** | 2.49 ms/rd (410 MiB) | 2.24 ms/rd (356 MiB) | **2.27 ms/rd (356 MiB)** | **-8.8% time / -54 MiB** |
+| Metric | Clean OG Strata `v0.2.42` (`0.1.94`) | **`v1.13` (`RX 7700 XT`)** | Gain vs Clean OG `v0.2.42` |
+|---|---|---|---|
+| **Binary Size (`strata.exe`)** | 620.0 MB | **70.3 MB** (`21.7 MB` zipped) | **8.8x smaller** |
+| **GPU Expert Cache** | 2,954 slots (3.39 GiB) | **4,465 slots (5.13 GiB)** | **+1,511 slots (+51.2%)** |
+| **16K Prefill (`16,073` tok)** | 1,461.4 tok/s (11.00 s) | **2,228.3 tok/s (7.22 s)** | **+52.5% faster** |
+| **16K TTFT** | 11.56 s | **8.23 s** | **-3.33 s (-28.8%)** |
+| **16K Decode (`256` tok)** | 25.29 ms/win (95.8 tok/s) | **23.49 ms/win (108.1 tok/s, peak 113.5)** | **+12.8% tok/s** |
+| **16K CPU Expert Misses** | 4.40/layer (7.41 ms/rd) | **2.52/layer (4.23 ms/rd)** | **-42.7% misses / -42.9% CPU** |
+| **Short Prefill (`870` tok)** | 570.6 tok/s (1.53 s) | **787.6 tok/s (1.11 s)** | **+38.0% faster** |
+| **Short Decode (`384` tok)** | 25.70 ms/win (115.0 tok/s) | **23.48 ms/win (150.2 tok/s, peak 156.9)** | **+30.6% tok/s** |
+| **Short CPU Expert Misses** | 5.14/layer (8.57 ms/rd) | **3.19/layer (5.53 ms/rd)** | **-37.9% misses / -35.5% CPU** |
+| **DFlash2 Draft Stage** | 2.49 ms/rd (410 MiB) | **2.27 ms/rd (356 MiB)** | **-8.8% time / -54 MiB** |
 
 ## What Is Baked In by Default on `gfx11`
 

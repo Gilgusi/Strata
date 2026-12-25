@@ -30,7 +30,7 @@ Use this exact methodology so results are comparable across commits, versions, a
 - **Fixed prompts:** Use the same pre-tokenized `--tokens-file` inputs for both sides:
   - **16K prompt** (~16,000 tokens) with `--max-new 256`
   - **Short prompt** (~300–900 tokens) with `--max-new 384`
-- **Bracketed ABBA order:** Run `Baseline_1 -> Candidate_1 -> Candidate_2 -> Baseline_2` back-to-back in the same session. Single runs are noisy on Windows; ABBA catches thermal throttling and background drift.
+- **Bracketed ABBA order:** Run `Baseline_1 -> Candidate_1 -> Candidate_2 -> Baseline_2` back-to-back in the same session. Single runs are noisy on Windows; ABBA catches thermal throttling and background drift. Never compare columns from different sessions with different free VRAM / expert cache slot counts.
 - **Disclose environment:** State exact GPU (`RX 7700 XT 12 GB / gfx1101`, `RX 7800 XT 16 GB / gfx1101`, etc.), CPU, RAM, OS/driver, model quant, and whether desktop apps were open ("regular desktop use") or closed ("clean run").
 
 ### 2. Standard Command

@@ -1,6 +1,6 @@
-# Strata `v1.13` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
+# Strata `v1.14` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
 
-Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.42` / engine `0.1.94`) stripped down and specialized exclusively for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)**, **AMD Zen 3 (`-march=znver3`)**, and **Qwen4 (`q4_lite`)**.
+Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.44` / engine `0.1.96`) stripped down and specialized exclusively for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)**, **AMD Zen 3 (`-march=znver3`)**, and **Qwen4 (`q4_lite`)**.
 
 > **Scope:** All non-AMD / non-Qwen4 backends, models, and unused quant templates have been removed (~1.89M lines pruned, `strata.exe` cut from **617.7 MB -> 70.2 MB**). Built for Windows x64 + AMD RX 7000 (`gfx11`) + AVX2/BMI2/FMA CPUs.
 
@@ -25,7 +25,8 @@ Tested on **AMD Radeon RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DD
 
 All RX 7000 optimizations are baked into `engine/include/strata/core/gfx11_extra.hpp` and `generate.cpp` (every switch remains overridable via environment variables):
 
-- **RX 7000-Only Engine Customizations (`v1.13` — `v0.2.42` / `0.1.94` base):**
+- **RX 7000-Only Engine Customizations (`v1.14` — `v0.2.44` / `0.1.96` base):**
+  - **Upstream `v0.2.44` (`0.1.96`) sync + serve polish:** bumped engine `0.1.94 -> 0.1.96` and CLI `0.2.42 -> 0.2.44`, added `preserved_thinking` template kwarg support, `http_api`/`server.py` `v0.2.44` updates, and cached literal-tag regex in `frontend._has_tag` (zero Qwen4 engine C++/HIP diff vs `v1.13`)
   - **PromptEncoder incremental tokenization & serve fixes:** newline-boundary resume marks + cold-burst coalescing in `strata_tokenizer.py`, SSE keep-alives while waiting at `api_keys` limit, active KV block size RAM telemetry fix, accurate `--kv-resident` help floor (`4096`)
   - **Upstream `v0.2.42` (`0.1.94`) engine + server sync:** conversation spill SSD cap preservation across restarts, `ple_raw_dev` VRAM accounting & `ple_copy` relayout sync, lent expert slot restore in partial prefill layout, `DFlash2` `loop_tap_pass` gate, serve STOP/batch window fixes, HTTP/1.1 chunked SSE framing, XML/number tool-arg & closed-thinking content fixes
   - **In-place packed Q8_0 dense weights (`STRATA_Q8_INPLACE=1`)** — packs all 110 Q8_0 decode matrices in-place for `+0.0 MiB` VRAM instead of `+1,275.0 MiB`, unlocking **4,908 GPU-resident expert cache slots** (`5.63 GiB` on 12 GB RX 7700 XT at `--vram-reserve-mib 960`)

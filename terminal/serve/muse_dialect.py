@@ -249,14 +249,19 @@ def _coerced(value: str, want: str | None):
             return json.loads(text)
         except ValueError:
             return value
-    if want in ("number", "integer"):
+    if want == "integer":
         try:
-            return int(text)                # also for a number: float() rounds a long ID
+            return int(text)
+        except ValueError:
+            return value
+    if want == "number":
+        try:
+            return int(text)
         except ValueError:
             pass
         try:
             n = float(text)
-            return n if want == "number" and math.isfinite(n) else value    # nan and inf are not JSON
+            return n if math.isfinite(n) else value
         except ValueError:
             return value
     return _typed(value)

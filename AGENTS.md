@@ -39,5 +39,5 @@ cmake --build build --target strata -j
 1. **No upstream timeline pings:** Never put `#<number>` issue/PR references in commit messages on this fork.
 2. **Versioning:** Small releases increment by `+0.01` (`v1.11` -> `v1.12`); major releases increment by `+0.1` (`v1.11` -> `v1.20`).
 3. **Verify before keeping:** Every performance change must win a bracketed ABBA benchmark (see `CONTRIBUTING.md`), preserve coherent `--temperature 0` output, and pass `terminal/serve` unit tests plus a live `/v1/chat/completions` smoke test.
-4. **Update `README.md` on every release:** Re-benchmark on the reference card (RX 7700 XT 12 GB / `gfx1101`) and swap the latest version into the `README.md` table.
+4. **Update `README.md` and release notes on every release:** Re-benchmark on the reference card (RX 7700 XT 12 GB / `gfx1101`), swap the latest version into the `README.md` table, and format the benchmark stats as a Markdown table on the GitHub Release page itself.
 5. **Cleanroom:** No `ggml`, `llama.cpp`, or MMQ code or symbols.

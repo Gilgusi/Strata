@@ -33,7 +33,7 @@ cmake --build build --target strata -j
 - `--vram-reserve-mib 512` (loses to 640/960; under 960 with `STRATA_Q8_INPLACE=1` causes WDDM to page `dflash2` weights to PCIe: `2.3 ms -> 11.5 ms/rd`)
 - `STRATA_SCORES_THREAD_F16=1` at 16K
 - `STRATA_ADAPT_MID=1`, `STRATA_ADAPT_ASYNC=1`, `STRATA_ADAPT_TINYLFU=1`, `STRATA_ADAPT_FETCH_DMA=1`, `STRATA_KV_TAIL_EXPERTS=1`
-- `STRATA_Q4_ARCH=1`, `STRATA_Q4_ARCH_EXACT=1`, `STRATA_HIP_KQP_WMMA_DENSE=1`, `STRATA_HIP_KQP_WMMA_MOE=1`, `STRATA_ATTN_CHUNK=1`, `STRATA_KQ_SPLIT=1`, `STRATA_GR_FUSED=1`, `STRATA_DF2_PRIO=1`, `STRATA_B6_MMVQ_ROWS=2`
+- `STRATA_Q4_ARCH=1`, `STRATA_Q4_ARCH_EXACT=1`, `STRATA_HIP_KQP_WMMA_DENSE=1`, `STRATA_HIP_KQP_WMMA_MOE=1`, `STRATA_ATTN_CHUNK=1`, `STRATA_KQ_SPLIT=1`, `STRATA_GR_FUSED=1`, `STRATA_DF2_PRIO=1`, `STRATA_B6_MMVQ_ROWS=2`, `STRATA_LAUNCH_SPIN_US=500` (steals CPU core from MoE pool, -14% decode)
 
 ## Hard Rules
 1. **No upstream timeline pings:** Never put `#<number>` issue/PR references in commit messages on this fork.

@@ -1,4 +1,4 @@
-# Strata `v1.12` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
+# Strata `v1.13` — AMD RX 7000 Series (`gfx11`) + Qwen4 Edition
 
 Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Niko1221/Strata) (`v0.2.42` / engine `0.1.94`) stripped down and specialized exclusively for **AMD Radeon RX 7000 Series (RDNA3: `gfx1100`, `gfx1101`, `gfx1102`)**, **AMD Zen 3 (`-march=znver3`)**, and **Qwen4 (`q4_lite`)**.
 
@@ -6,25 +6,27 @@ Performance-focused Windows x64 fork of [Niko1221/Strata](https://github.com/Nik
 
 ## Regular-Use Desktop Benchmark — Tested on RX 7700 XT 12 GB (`gfx1101`)
 
-Tested on **AMD Radeon RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (Windows 11)** under **regular desktop use (normal apps open)**, Qwen4-35B-A3B `GSQ-RCO-Q3_K` + `DFlash2`, deterministic `--temperature 0`, zero manual env vars. Every new version is re-benchmarked on this card and replaces the previous row/column below.
+Tested on **AMD Radeon RX 7700 XT 12 GB (`gfx1101`) + Ryzen 7 5700X3D + 48 GB DDR4-3200 (Windows 11)** under **regular desktop use (normal apps open)**, Qwen4-35B-A3B `GSQ-RCO-Q3_K` + `DFlash2`, deterministic `--temperature 0`, `--vram-reserve-mib 960`, zero manual env vars, same-day bracketed ABBA (`OG_1 -> v1.13_1 -> v1.13_2 -> OG_2`). Every new version is re-benchmarked on this card and replaces the previous column below.
 
-| Metric | OG Strata `v0.2.41` (`0.1.93`) | `v1.11` (`RX 7700 XT`) | **`v1.12` (`RX 7700 XT`)** | Gain vs OG |
+| Metric | Clean OG Strata `v0.2.42` (`0.1.94`) | `v1.12` (`RX 7700 XT`) | **`v1.13` (`RX 7700 XT`)** | Gain vs Clean OG `v0.2.42` |
 |---|---|---|---|---|
-| **Binary Size (`strata.exe`)** | 617.7 MB | 70.2 MB | **70.3 MB** (`21.7 MB` zipped) | **8.8x smaller** |
-| **GPU Expert Cache** | 3,105 slots (3.57 GiB) | 4,386–4,407 slots (5.05 GiB) | **4,908 slots (5.63 GiB)** | **+1,803 slots (+58.1%)** |
-| **16K Prefill (`16,073` tok)** | 1,286.1 tok/s (12.50 s) | 2,339.6 tok/s (6.87 s) | **2,359.7 tok/s (6.81 s)** | **+83.5% faster** |
-| **16K TTFT** | 13.04 s | 7.70 s | **7.63 s** | **-5.41 s (-41.5%)** |
-| **16K Decode (`256` tok)** | 29.39 ms/win (90.8 tok/s) | 22.00 ms/win (107.7 tok/s) | **21.74 ms/win (109.5 tok/s)** | **+35.2% faster/win** |
-| **16K CPU Expert Misses** | 4.87/layer (8.71 ms/rd) | 2.07/layer (3.66 ms/rd) | **1.76/layer (2.96 ms/rd)** | **-63.9% misses / -66.0% CPU** |
-| **Short Prefill (`870` tok)** | — *(338 tok: 287.6)* | 804.0 tok/s | **779.1 tok/s (peak 886.2)** | — |
-| **Short Decode (`384` tok)** | 28.03 ms/win (106.1 tok/s) | 22.33 ms/win (137.5–140.8 tok/s) | **22.06 ms/win (144.6 tok/s, peak 148.6)** | **+27.1% faster/win** |
-| **DFlash2 Draft Stage** | 2.60 ms/rd (410 MiB) | 2.23–2.29 ms/rd (356 MiB) | **2.20–2.28 ms/rd (356 MiB)** | **-13.8% time / -54 MiB** |
+| **Binary Size (`strata.exe`)** | 620.0 MB | 70.3 MB | **70.3 MB** (`21.7 MB` zipped) | **8.8x smaller** |
+| **GPU Expert Cache** | 2,954 slots (3.39 GiB) | 4,908 slots (5.63 GiB) | **4,465 slots (5.13 GiB)** | **+1,511 slots (+51.2%)** |
+| **16K Prefill (`16,073` tok)** | 1,461.4 tok/s (11.00 s) | 2,359.7 tok/s (6.81 s) | **2,228.3 tok/s (7.22 s)** | **+52.5% faster** |
+| **16K TTFT** | 11.56 s | 7.63 s | **8.23 s** | **-3.33 s (-28.8%)** |
+| **16K Decode (`256` tok)** | 25.29 ms/win (95.8 tok/s) | 21.74 ms/win (109.5 tok/s) | **23.49 ms/win (108.1 tok/s, peak 113.5)** | **+12.8% tok/s** |
+| **16K CPU Expert Misses** | 4.40/layer (7.41 ms/rd) | 1.76/layer (2.96 ms/rd) | **2.52/layer (4.23 ms/rd)** | **-42.7% misses / -42.9% CPU** |
+| **Short Prefill (`870` tok)** | 570.6 tok/s (1.53 s) | 779.1 tok/s | **787.6 tok/s (1.11 s)** | **+38.0% faster** |
+| **Short Decode (`384` tok)** | 25.70 ms/win (115.0 tok/s) | 22.06 ms/win (144.6 tok/s) | **23.48 ms/win (150.2 tok/s, peak 156.9)** | **+30.6% tok/s** |
+| **Short CPU Expert Misses** | 5.14/layer (8.57 ms/rd) | 2.25/layer (3.95 ms/rd) | **3.19/layer (5.53 ms/rd)** | **-37.9% misses / -35.5% CPU** |
+| **DFlash2 Draft Stage** | 2.49 ms/rd (410 MiB) | 2.24 ms/rd (356 MiB) | **2.27 ms/rd (356 MiB)** | **-8.8% time / -54 MiB** |
 
 ## What Is Baked In by Default on `gfx11`
 
 All RX 7000 optimizations are baked into `engine/include/strata/core/gfx11_extra.hpp` and `generate.cpp` (every switch remains overridable via environment variables):
 
-- **RX 7000-Only Engine Customizations (`v1.12` — `v0.2.42` / `0.1.94` base):**
+- **RX 7000-Only Engine Customizations (`v1.13` — `v0.2.42` / `0.1.94` base):**
+  - **PromptEncoder incremental tokenization & serve fixes:** newline-boundary resume marks + cold-burst coalescing in `strata_tokenizer.py`, SSE keep-alives while waiting at `api_keys` limit, active KV block size RAM telemetry fix, accurate `--kv-resident` help floor (`4096`)
   - **Upstream `v0.2.42` (`0.1.94`) engine + server sync:** conversation spill SSD cap preservation across restarts, `ple_raw_dev` VRAM accounting & `ple_copy` relayout sync, lent expert slot restore in partial prefill layout, `DFlash2` `loop_tap_pass` gate, serve STOP/batch window fixes, HTTP/1.1 chunked SSE framing, XML/number tool-arg & closed-thinking content fixes
   - **In-place packed Q8_0 dense weights (`STRATA_Q8_INPLACE=1`)** — packs all 110 Q8_0 decode matrices in-place for `+0.0 MiB` VRAM instead of `+1,275.0 MiB`, unlocking **4,908 GPU-resident expert cache slots** (`5.63 GiB` on 12 GB RX 7700 XT at `--vram-reserve-mib 960`)
   - Tuned free PCIe-miss VRAM admission (`STRATA_ADAPT_FETCH=2`, `STRATA_ADAPT_FETCH_MIN=0.5`, `STRATA_ADAPT_FETCH_MARGIN=0.25`) — cuts CPU expert misses by over half at 16K
